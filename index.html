@@ -5,10 +5,39 @@
 </style></head><body><main><header><small>Cuaderno digital · Y12 / Y13</small><h1>PCE Interactive Learning</h1><p>Explora, experimenta y aprende a tu ritmo. Un rincón de ciencia y matemáticas con teoría visual, simulaciones y retos de preparación PCE.</p><svg viewBox="0 0 300 56" width="230" aria-hidden="true"><g fill="none" stroke="#79928d" stroke-width="2.2" stroke-linecap="round"><path d="M25 29Q50 9 75 29T125 29T175 29T225 29T275 29"/><circle cx="150" cy="28" r="22"/><ellipse cx="150" cy="28" rx="33" ry="10" transform="rotate(-35 150 28)"/><ellipse cx="150" cy="28" rx="33" ry="10" transform="rotate(35 150 28)"/></g><circle cx="150" cy="28" r="4" fill="#ca9970"/></svg></header>
 <nav aria-label="Filtrar por curso"><button data-filter="all" aria-pressed="true">Todos los cursos</button><button data-filter="Y12" aria-pressed="false">Y12</button><button data-filter="Y13" aria-pressed="false">Y13</button></nav>
 <div class="grid">
-<article class="subject reveal" data-years="Y12 Y13" style="--accent:#487ca8;--tint:#e2edf6"><div class="symbol">⚡</div><h2>Física</h2><span class="tag">1 lección disponible</span><a class="lesson" data-year="Y12" href="fisica/campo-electrico/"><span class="tag">Y12 · Electromagnetismo</span><strong>Campo eléctrico</strong>Teoría, laboratorio virtual y autoevaluación →</a><p class="muted future">Próximas unidades: campo gravitatorio, campo magnético y óptica.</p></article>
-<article class="subject reveal" data-years="Y12 Y13" style="--accent:#54834f;--tint:#e5efdc;--delay:.08s"><div class="symbol">🌿</div><h2>Biología</h2><span class="tag">En preparación</span><p>Biomoléculas, genética y biología celular.</p></article>
-<article class="subject reveal" data-years="Y12 Y13" style="--accent:#a4517a;--tint:#f5e1eb;--delay:.16s"><div class="symbol">⚗</div><h2>Química</h2><span class="tag">En preparación</span><p>Estructura atómica, enlace y reacciones químicas.</p></article>
-<article class="subject reveal" data-years="Y12 Y13" style="--accent:#87603e;--tint:#f1e7db;--delay:.24s"><div class="symbol">∫</div><h2>Matemáticas II</h2><span class="tag">En preparación</span><p>Álgebra, análisis y probabilidad.</p></article>
-<article class="subject reveal" data-years="Y12 Y13" style="--accent:#a85c26;--tint:#f9e8d5;--delay:.32s"><div class="symbol">𝑥²</div><h2>Matemáticas CCSS</h2><span class="tag">En preparación</span><p>Matrices, funciones, estadística y modelos aplicados.</p></article></div>
+<article class="subject reveal" data-years="Y12 Y13" style="--accent:#487ca8;--tint:#e2edf6"><div class="symbol">⚡</div><h2 data-subject="Física">Física</h2><span class="tag">1 lección disponible</span><a class="lesson" data-year="Y12" href="fisica/campo-electrico/"><span class="tag">Y12 · Electromagnetismo</span><strong>Campo eléctrico</strong>Teoría, laboratorio virtual y autoevaluación →</a><p class="muted future">Próximas unidades: campo gravitatorio, campo magnético y óptica.</p></article>
+<article class="subject reveal" data-years="Y12 Y13" style="--accent:#54834f;--tint:#e5efdc;--delay:.08s"><div class="symbol">🌿</div><h2 data-subject="Biología">Biología</h2><span class="tag">En preparación</span><p>Biomoléculas, genética y biología celular.</p></article>
+<article class="subject reveal" data-years="Y12 Y13" style="--accent:#a4517a;--tint:#f5e1eb;--delay:.16s"><div class="symbol">⚗</div><h2 data-subject="Química">Química</h2><span class="tag">En preparación</span><p>Estructura atómica, enlace y reacciones químicas.</p></article>
+<article class="subject reveal" data-years="Y12 Y13" style="--accent:#87603e;--tint:#f1e7db;--delay:.24s"><div class="symbol">∫</div><h2 data-subject="Matemáticas II">Matemáticas II</h2><span class="tag">En preparación</span><p>Álgebra, análisis y probabilidad.</p></article>
+<article class="subject reveal" data-years="Y12 Y13" style="--accent:#a85c26;--tint:#f9e8d5;--delay:.32s"><div class="symbol">𝑥²</div><h2 data-subject="Matemáticas CCSS">Matemáticas CCSS</h2><span class="tag">En preparación</span><p>Matrices, funciones, estadística y modelos aplicados.</p></article></div>
 <aside style="margin-top:30px;padding:20px;border:1px dashed #b6c3bd;border-radius:15px;background:#fffdf6"><h2 style="margin:0 0 6px">✎ Taller docente</h2><p style="margin:0 0 12px">Prepara y modifica tus lecciones desde cualquier ordenador con tu cuenta de Google. Guarda los borradores en Drive antes de cambiar de dispositivo.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a href="https://script.google.com/macros/s/AKfycbwGm-OstF_6vx-fZtajhm7b8NeKMO_nNhs8CGiah0hEyYZX8zJuqgsM1lUm-uyvcOPc/exec" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#365663;color:white;border-radius:9px;padding:10px 16px;text-decoration:none">☁ Abrir taller privado · Google Drive →</a><a href="editor/" style="display:inline-block;border:1px solid #b6c3bd;color:#365663;border-radius:9px;padding:10px 16px;text-decoration:none">Editor local · Sin conexión a Drive</a></div><p class="muted" style="margin-bottom:0">El taller privado requiere autorización de Google. Las lecciones de la biblioteca siguen siendo públicas.</p></aside><footer>Material de estudio PCE · Biblioteca en construcción · Sin registro ni recogida de datos personales</footer></main>
-<script>document.querySelectorAll('button[data-filter]').forEach(b=>b.addEventListener('click',()=>{const f=b.dataset.filter;document.querySelectorAll('button[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.querySelectorAll('[data-year]').forEach(x=>x.hidden=f!=='all'&&x.dataset.year!==f);document.querySelectorAll('.subject').forEach(x=>{const links=[...x.querySelectorAll('[data-year]')];x.hidden=links.length>0&&links.every(l=>l.hidden)})}));</script></body></html>
+<script>
+let filter="all";
+function applyFilter(){
+ document.querySelectorAll("button[data-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===filter)));
+ document.querySelectorAll(".subject").forEach(card=>{
+  const links=[...card.querySelectorAll("a[data-year]")];
+  links.forEach(l=>l.hidden=filter!=="all"&&l.dataset.year!==filter);
+  const visible=links.filter(l=>!l.hidden).length;
+  card.hidden=links.length>0&&visible===0;
+  const tag=card.querySelector(":scope > .tag");if(tag&&links.length)tag.textContent=visible+(visible===1?" lección disponible":" lecciones disponibles");
+ });
+}
+document.querySelectorAll("button[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;applyFilter()}));
+async function loadCatalog(){
+ try{
+  const res=await fetch("catalog.json",{cache:"no-cache"});if(!res.ok)return;const entries=await res.json();if(!Array.isArray(entries))return;
+  for(const x of entries){
+   if(!x||!/^lecciones\/(fisica|biologia|quimica|matematicas-ii|matematicas-ccss)\/[a-z0-9]+(?:-[a-z0-9]+)*\/index\.html$/.test(x.path)||!["Y12","Y13"].includes(x.year)||typeof x.title!=="string")continue;
+   const card=[...document.querySelectorAll(".subject")].find(c=>c.querySelector("[data-subject]")?.dataset.subject===x.subject);if(!card)continue;
+   const href=x.path.replace(/index\.html$/,"");if([...card.querySelectorAll("a.lesson")].some(a=>a.getAttribute("href")===href))continue;
+   const a=document.createElement("a");a.className="lesson";a.href=href;a.dataset.year=x.year;
+   const label=document.createElement("span");label.className="tag";label.textContent=x.year+" · PCE";
+   const title=document.createElement("strong");title.textContent=x.title;
+   a.append(label,title,document.createTextNode("Abrir lección interactiva →"));card.append(a);
+  }
+  applyFilter();
+ }catch(e){console.warn("No se pudo cargar el catálogo de lecciones",e)}
+}
+applyFilter();loadCatalog();
+</script></body></html>
