@@ -81,3 +81,54 @@ function saveDraft(id, expectedVersion, raw) {
     return {id:file.getId(), version:version, name:name};
   } finally { lock.releaseLock(); }
 }
+
+
+// Publicación: token fine-grained de GitHub, Contents: Read and write,
+// limitado a este repositorio. Guardarlo SOLO en Propiedades de secuencia
+// de comandos (GITHUB_TOKEN), nunca en el HTML ni en el repositorio.
+// Mantener la aplicación web con acceso Solo yo.
+const PCE_REPO = 'saphirafujur-tech/PCE-Interactive-Learning';
+const PCE_BRANCH = 'genially';
+const PCE_PUBLIC = 'https://saphirafujur-tech.github.io/PCE-Interactive-Learning/';
+const PCE_PATH = /^lecciones\/(fisica|biologia|quimica|matematicas-ii|matematicas-ccss)\/[a-z0-9]+(?:-[a-z0-9]+)*\/index\.html$/;
+const PCE_SUBJECTS = {'fisica':'Física','biologia':'Biología','quimica':'Química','matematicas-ii':'Matemáticas II','matematicas-ccss':'Matemáticas CCSS'};
+function github_(method, path, body, allow404) {
+  const token=PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if(!token) throw new Error('Falta configurar GITHUB_TOKEN en las propiedades del proyecto Apps Script.');
+  const options={method:method,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},muteHttpExceptions:true};
+  if(body!==undefined){options.contentType='application/json';options.payload=JSON.stringify(body);}
+  const res=UrlFetchApp.fetch('https://api.github.com/repos/'+PCE_REPO+path,options), code=res.getResponseCode();
+  if(code===404&&allow404)return null;
+  if(code<200||code>=300)throw new Error('GitHub devolvió '+code+'. Comprueba permisos del token, conexión y que no haya otra publicación simultánea.');
+  return JSON.parse(res.getContentText());
+}
+function publicationStatus(){
+  if(!PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN'))return {ready:false};
+  const r=github_('get','/git/ref/heads/'+PCE_BRANCH);
+  return {ready:!!r.object.sha};
+}
+function publishLesson(meta,html,overwrite){
+  if(!meta||typeof meta.path!=='string'||!PCE_PATH.test(meta.path)||meta.path.length>170)throw new Error('Ruta de lección no válida.');
+  const subject=PCE_SUBJECTS[meta.path.split('/')[1]], title=String(meta.title||'').trim();
+  if(!title||title.length>180||!['Y12','Y13'].includes(meta.year)||meta.subject!==subject)throw new Error('Revisa título, curso y asignatura.');
+  if(typeof html!=='string'||!/^<!doctype html>/i.test(html)||Utilities.newBlob(html).getBytes().length>MAX_BYTES)throw new Error('HTML no válido o mayor de 9 MB.');
+  const lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    const head=github_('get','/git/ref/heads/'+PCE_BRANCH).object.sha;
+    const commit=github_('get','/git/commits/'+head);
+    const existing=github_('get','/contents/'+meta.path+'?ref='+head,undefined,true);
+    if(existing&&!overwrite)throw new Error('Ya existe una lección en esta dirección. Usa Actualizar lección si realmente quieres sustituirla.');
+    if(!existing&&overwrite)throw new Error('No existe una lección publicada en esta dirección. Usa Publicar lección.');
+    const catFile=github_('get','/contents/catalog.json?ref='+head,undefined,true);
+    let list=[];
+    if(catFile){if(catFile.encoding!=='base64')throw new Error('Catálogo demasiado grande.');list=JSON.parse(Utilities.newBlob(Utilities.base64Decode(catFile.content.replace(/\s/g,''))).getDataAsString('UTF-8'));if(!Array.isArray(list))throw new Error('Catálogo no válido.');}
+    list=list.filter(x=>x.path!==meta.path);
+    list.push({path:meta.path,title:title,subject:subject,year:meta.year,updated:new Date().toISOString()});
+    const makeBlob=s=>github_('post','/git/blobs',{content:Utilities.base64Encode(Utilities.newBlob(s).getBytes()),encoding:'base64'}).sha;
+    const htmlSha=makeBlob(html),catSha=makeBlob(JSON.stringify(list,null,2));
+    const tree=github_('post','/git/trees',{base_tree:commit.tree.sha,tree:[{path:meta.path,mode:'100644',type:'blob',sha:htmlSha},{path:'catalog.json',mode:'100644',type:'blob',sha:catSha}]});
+    const next=github_('post','/git/commits',{message:(overwrite?'Actualizar':'Publicar')+' lección: '+title,tree:tree.sha,parents:[head]});
+    github_('patch','/git/refs/heads/'+PCE_BRANCH,{sha:next.sha,force:false});
+    return {path:meta.path,url:PCE_PUBLIC+meta.path.replace(/index\.html$/,''),commit:next.sha};
+  }finally{lock.releaseLock();}
+}
