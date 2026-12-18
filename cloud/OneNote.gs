@@ -20,6 +20,7 @@ function setupOneNote() {
     let id=p.getProperty(ON_FOLDER_KEY);
     if (!id) {id=DriveApp.createFolder(ON_FOLDER_NAME).getId();p.setProperty(ON_FOLDER_KEY,id);}
     else if (DriveApp.getFolderById(id).isTrashed()) throw new Error('Restaura la carpeta de OneNote desde la papelera de Drive.');
+    onCourseFolders_(DriveApp.getFolderById(id));
     if (!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='syncOneNoteNow'))
       ScriptApp.newTrigger('syncOneNoteNow').timeBased().everyMinutes(10).create();
     return oneNoteStatus();
@@ -52,6 +53,78 @@ function onMerge_(draft,old,meta,data) {
   for (const k of ['title','subject','year']) if(draft[k]===old[k])draft[k]=meta[k];
   return draft;
 }
+// Exportación directa: guarda un PDF en Entrada privada/Asignatura/Y12 o Y13.
+// Solo se revisan estas diez carpetas; el resto de Drive no se examina.
+function onChildFolder_(parent,name) {
+  const folders=parent.getFoldersByName(name), found=[];
+  while(folders.hasNext()){const f=folders.next();if(!f.isTrashed())found.push(f);}
+  if(found.length>1)throw new Error('Hay carpetas duplicadas llamadas '+name+'. Conserva una sola en la entrada OneNote.');
+  return found[0]||parent.createFolder(name);
+}
+function onCourseFolders_(inbox) {
+  const result=[];
+  for(const subject of ON_SUBJECTS) {
+    const group=onChildFolder_(inbox,subject);
+    for(const year of ['Y12','Y13'])result.push({subject,year,folder:onChildFolder_(group,year)});
+  }
+  return result;
+}
+function onPdfBytes_(f) {
+  if(f.getSize()>ON_PDF_MAX)throw new Error('PDF mayor de 2 MB; divide o comprime la página antes de exportarla.');
+  const bytes=f.getBlob().getBytes();
+  if(bytes.length>ON_PDF_MAX||bytes.length<12||String.fromCharCode(...bytes.slice(0,5))!=='%PDF-')throw new Error('El archivo no es un PDF válido o supera 2 MB.');
+  return bytes;
+}
+function onPdfDigest_(bytes) {return onHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes));}
+function onExisting_(known,id) {
+  const matches=known[id]||[];
+  if(matches.length>1)throw new Error('Hay varios borradores vinculados. Revisa las copias.');
+  return matches[0]||null;
+}
+function onWriteDraft_(drafts,existing,meta,bytes,result) {
+  const current=existing?JSON.parse(readEnvelope_(existing.f).raw):null;
+  const next=onMerge_(current,existing?existing.meta:null,meta,Utilities.base64Encode(bytes));
+  const raw=JSON.stringify(next), envelope=JSON.stringify({format:'pce-cloud-v1',version:Utilities.getUuid(),raw:raw});
+  if(Utilities.newBlob(envelope).getBytes().length>MAX_BYTES)throw new Error('El borrador supera 9 MB; reduce el resto de adjuntos.');
+  const desc=ON_PREFIX+JSON.stringify(meta);
+  if(existing){existing.f.setContent(envelope);existing.f.setName(onDraftName_(next));existing.f.setDescription(desc);result.updated++;}
+  else {const f=drafts.createFile(onDraftName_(next),envelope,MimeType.PLAIN_TEXT);f.setDescription(desc);result.created++;}
+}
+function onDirectKey_(subject,year,fileName) {
+  // Identidad por asignatura, curso y nombre: incluso si Drive asigna otro ID al sustituir el PDF.
+  const key='drive-pdf-v1|'+JSON.stringify([subject,year,fileName.normalize('NFC').trim().toLowerCase()]);
+  return onPdfDigest_(Utilities.newBlob(key).getBytes()).slice(0,32);
+}
+function onDirectSync_(inbox,drafts,known,result,issue,start) {
+  for(const course of onCourseFolders_(inbox)) {
+    const files={}, it=course.folder.getFiles();
+    while(it.hasNext()) {
+      const file=it.next();if(file.isTrashed()||!/\.pdf$/i.test(file.getName()))continue;
+      const id=onDirectKey_(course.subject,course.year,file.getName());
+      (files[id]||(files[id]=[])).push(file);
+    }
+    for(const id of Object.keys(files)) {
+      if(Date.now()-start>230000){result.waiting++;continue;}
+      const group=files[id],file=group[0],fileName=file.getName();
+      const label=course.subject+' '+course.year+' · '+fileName;
+      try {
+        if(group.length!==1)throw new Error('Hay PDF con el mismo nombre en esta carpeta. Deja solo una versión o cambia el nombre.');
+        const existing=onExisting_(known,id);
+        const sourceStamp=[file.getId(),file.getLastUpdated().getTime(),file.getSize()].join(':');
+        if(existing&&existing.meta.source==='drive-pdf'&&existing.meta.sourceStamp===sourceStamp){result.unchanged++;continue;}
+        const bytes=onPdfBytes_(file);
+        // Un archivo incompleto no se importa. La siguiente revisión lo volverá a intentar.
+        if(!String.fromCharCode(...bytes.slice(-2048).map(b=>(b+256)%256)).includes('%%EOF')){result.waiting++;continue;}
+        const title=fileName.replace(/\.pdf$/i,'').trim().slice(0,180)||'Apuntes de OneNote';
+        const meta={id,title,subject:course.subject,year:course.year,sha256:onPdfDigest_(bytes),source:'drive-pdf',sourceStamp};
+        if(existing&&existing.meta.sha256===meta.sha256&&existing.meta.title===meta.title){
+          existing.f.setDescription(ON_PREFIX+JSON.stringify(meta));result.unchanged++;continue;
+        }
+        onWriteDraft_(drafts,existing,meta,bytes,result);
+      }catch(e){issue(label+': '+e.message);}
+    }
+  }
+}
 function syncOneNoteNow() {
   const props=PropertiesService.getUserProperties(), folderId=props.getProperty(ON_FOLDER_KEY);
   if(!folderId) throw new Error('Primero activa OneNote.');
@@ -73,23 +146,14 @@ function syncOneNoteNow() {
       try {
         if(pair.json[0].getSize()>16000) throw new Error('Ficha demasiado grande.');
         const meta=onMeta_(JSON.parse(pair.json[0].getBlob().getDataAsString('UTF-8')),id); label=meta.title;
-        const matches=known[id]||[];
-        if(matches.length>1)throw new Error('Hay varios borradores vinculados. Revisa las copias.');
-        const existing=matches[0];
+        const existing=onExisting_(known,id);
         if(existing&&JSON.stringify(existing.meta)===JSON.stringify(meta)){result.unchanged++;continue;}
-        if(pair.pdf[0].getSize()>ON_PDF_MAX)throw new Error('PDF mayor de 2 MB; divide la página en apuntes más pequeños.');
-        const bytes=pair.pdf[0].getBlob().getBytes();
-        if(bytes.length>ON_PDF_MAX||bytes.length<12||String.fromCharCode(...bytes.slice(0,5))!=='%PDF-')throw new Error('El archivo no es un PDF válido o supera 2 MB.');
-        if(onHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes))!==meta.sha256){result.waiting++;continue;}
-        const current=existing?JSON.parse(readEnvelope_(existing.f).raw):null;
-        const next=onMerge_(current,existing?existing.meta:null,meta,Utilities.base64Encode(bytes));
-        const raw=JSON.stringify(next), envelope=JSON.stringify({format:'pce-cloud-v1',version:Utilities.getUuid(),raw:raw});
-        if(Utilities.newBlob(envelope).getBytes().length>MAX_BYTES)throw new Error('El borrador supera 9 MB; reduce el resto de adjuntos.');
-        const desc=ON_PREFIX+JSON.stringify(meta);
-        if(existing){existing.f.setContent(envelope);existing.f.setName(onDraftName_(next));existing.f.setDescription(desc);result.updated++;}
-        else {const f=drafts.createFile(onDraftName_(next),envelope,MimeType.PLAIN_TEXT);f.setDescription(desc);result.created++;}
+        const bytes=onPdfBytes_(pair.pdf[0]);
+        if(onPdfDigest_(bytes)!==meta.sha256){result.waiting++;continue;}
+        onWriteDraft_(drafts,existing,meta,bytes,result);
       } catch(e){issue(label+': '+e.message);}
     }
+    onDirectSync_(inbox,drafts,known,result,issue,start);
     return result;
   } finally {try{props.setProperty(ON_STATUS_KEY,JSON.stringify(result));}finally{lock.releaseLock();}}
 }
